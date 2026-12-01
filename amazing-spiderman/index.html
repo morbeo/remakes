@@ -83,7 +83,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;paddi
       <button data-k="jump">JUMP</button>
     </div>
   </div>
-  <p class="keys">Arrows move along floors, walls and ceilings · into the surface <kbd>↓</kbd> crouch, away stands or leaves · <kbd>↑</kbd> jump or climb · <kbd>Z</kbd>/<kbd>Space</kbd> jump · hold <kbd>X</kbd> + arrow: web that way, tap <kbd>X</kbd>: straight ahead, again: let go · click: web at a spot · <kbd>R</kbd> restart room · <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
+  <p class="keys">Arrows move along floors, walls and ceilings · into the surface <kbd>↓</kbd> crouch, away stands or leaves · <kbd>↑</kbd> jump or climb · <kbd>Z</kbd>/<kbd>Space</kbd> jump · hold <kbd>X</kbd>, aim with the arrows, let go to shoot (in the air <kbd>X</kbd> + arrow shoots at once), <kbd>X</kbd> again lets go · click: web at a spot · <kbd>R</kbd> restart room · <kbd>-</kbd> <kbd>=</kbd> game speed · <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
 </div>
 <script>
 'use strict';
@@ -92,8 +92,17 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;paddi
 // Mechanics follow the 1990 DOS wall-crawler games: flip-screen rooms, cling to any rough surface,
 // fire an endless web line that flies until it hits something, swing on it or trip switches from afar, and an energy bar.
 // ---------------------------------------------------------------------------------------------
-const T = 16, W = 30, H = 18, VW = W * T, VH = H * T;
-const G = 0.34, JUMP = 6.3, RUN = 2.3, CRAWL = 2.3, WEB_RANGE = 1000;
+const T = 16, DW = 480, DH = 288; // display size; the simulation runs in the room's own gravity frame
+let W = 30, H = 18, VW = W * T, VH = H * T; // simulation size in tiles and pixels (18 x 30 in a room tipped on its side)
+const G = 0.34, WEB_RANGE = 1000;
+// Hero physics. Classic follows the measured DOS original (see RE.md): one tile is 8 px there and 16 px here,
+// the hero walks 2.3 tiles/s, jumps 1.6 tiles high with 1.2 s in the air, and falls at most 15.6 tiles/s.
+// imp scales the other impulses (wall jumps, knockback) so their arcs keep the same size; acc scales steering.
+const FEEL = {
+  modern: { G: 0.34, JUMP: 6.3, RUN: 2.3, MAXFALL: 7.5, CLIMB: 2.6, imp: 1, acc: 1 },
+  classic: { G: 0.04, JUMP: 1.42, RUN: 0.61, MAXFALL: 2.57, CLIMB: 0.8, imp: 0.343, acc: 0.117 },
+};
+let PH = FEEL.modern;
 const CH_COL = { a: '#e0533d', b: '#2f7fd8', c: '#2fa65a', d: '#9a55c9' };
 
 /* Map legend
@@ -107,7 +116,10 @@ const CH_COL = { a: '#e0533d', b: '#2f7fd8', c: '#2fa65a', d: '#9a55c9' };
    4  beam, off while a plate is pressed            _  pressure plate (sits in a one-tile notch)
    K crate  r robot  f drone  t turret  E energy
    Practice-only timed traps: i rising spikes, j pulsing beam, k live floor, v vanishing rough block,
-   u pop-up turret, g drone spawner, o robot hatch  S start  H captive crew member */
+   u pop-up turret, g drone spawner, o robot hatch  S start  H captive crew member
+   Tilted rooms (as in the original's space sets, where each room has its own gravity): grav 'right', 'up' or 'left'
+   says which way gravity pulls on screen, and the map is drawn the way it looks with your head tilted so that
+   gravity points down (18 wide x 30 tall for 'right' and 'left'). g scales gravity; 0 is weightless. */
 const STAGES = [
   { name: 'Back Lot', bg: ['#dcecf6', '#f6f1e3'], wall: '#9a8f7f', crew: { name: 'Mags', role: 'the grip', col: '#d9773b' }, rooms: [
     { name: 'Loading Dock', hint: 'Arrows move along any surface. ↑ jumps, or climbs a rough wall you face; walking into one climbs it too. ↓ crouches.', map: [
@@ -286,7 +298,78 @@ const STAGES = [
       '##########_###################',
       '##############################'] },
   ] },
-  { name: 'Projection Booth', bg: ['#f8e6d8', '#f4efe6'], wall: '#9a8577', crew: { name: 'Ossie', role: 'your brother', col: '#5a9e3a' }, rooms: [
+  { name: 'Tilt Stage', bg: ['#e6eef0', '#f4f0e4'], wall: '#8a8f86', crew: { name: 'Dot', role: 'the stunt coordinator', col: '#c9962c' }, rooms: [
+    { name: 'Moon Set', g: 0.55, hint: 'Low gravity: jumps go higher and land softer. Webs slide off the glass tower.', map: [
+      '##############################',
+      '#............................#',
+      '#............................#',
+      '#............................#',
+      '#............................#',
+      '#.....................E......#',
+      '#....................###.....#',
+      '#............................#',
+      '#............................#',
+      '#............................#',
+      '#............................#',
+      '#............................#',
+      '#...........XX...............#',
+      '#...........XX................',
+      '#...........XX................',
+      '#...........XX................',
+      '#.S.........XX....^^^^^^......',
+      '##############################'] },
+    { name: 'Side Set', grav: 'right', hint: 'This set is built on its side: gravity pulls to the right. The arrows still mean what they show on screen.', map: [
+      '#.....############',
+      '#................#',
+      '#................#',
+      '#####............#',
+      '#................#',
+      '#................#',
+      '#.........XXXXXXX#',
+      '#................#',
+      '#................#',
+      '#.....E..........#',
+      '#######..........#',
+      '#................#',
+      '#................#',
+      '#................#',
+      '#........XXXXXXXX#',
+      '#................#',
+      '#................#',
+      '#..f.............#',
+      '#................#',
+      '#XXXXXXXXXX......#',
+      '#................#',
+      '#................#',
+      '#................#',
+      '#......#####.....#',
+      '#................#',
+      '#................#',
+      '#................#',
+      '#................#',
+      '#^^^^^^^...^^^^^^#',
+      '########...#######'] },
+    { name: 'Upside-Down Set', grav: 'up', hint: 'Gravity pulls up here. Dot is behind the gate; its switch is in the nook under the ledge.', map: [
+      '##############################',
+      '#..............t.............#',
+      '#............................#',
+      '#...........######...........#',
+      '#............................#',
+      '#............................#',
+      '#.....f......................#',
+      '#............................#',
+      '#.............................',
+      '#.............................',
+      '#.......................E.....',
+      '#..................###########',
+      '#..................#.........#',
+      '#.A................#.........#',
+      '#.A................#....a....#',
+      '#.A..........................#',
+      '#HA......^^^^^^..............#',
+      '##############################'] },
+  ] },
+  { name: 'Projection Booth', final: true, bg: ['#f8e6d8', '#f4efe6'], wall: '#9a8577', crew: { name: 'Ossie', role: 'your brother', col: '#5a9e3a' }, rooms: [
     { name: 'Reel Shaft', hint: 'Glass walls all round. Find rough surfaces to climb toward the exit at the top right.', map: [
       '##############################',
       '#XXXXXXXXXXXXXXXXXXXXXXXXXXXX#',
@@ -371,24 +454,40 @@ const CAMPAIGN = STAGES.filter(s => !s.practice).length, PRACTICE = STAGES.findI
 
 // ----- state -----
 const S = {
-  mode: 'title', stage: 0, room: 0, lives: 3, energy: 100, frame: 0, deaths: 0, time: 0,
+  mode: 'title', stage: 0, room: 0, rot: 0, speed: 1, lives: 3, energy: 100, frame: 0, deaths: 0, time: 0,
   grid: null, ch: null, ents: [], crates: [], bullets: [], shot: null, sparks: [],
   P: null, entry: null, touching: new Set(), msg: null, shake: 0,
 };
-const save = { unlocked: 1, best: null };
+const save = { unlocked: 1, best: null, feel: 'modern' };
 try { Object.assign(save, JSON.parse(localStorage.getItem('threadline') || '{}')); } catch (e) {}
+PH = FEEL[save.feel] || FEEL.modern;
 function persist() { try { localStorage.setItem('threadline', JSON.stringify(save)); } catch (e) {} }
 
 const cur = () => STAGES[S.stage].rooms[S.room];
 const hasLeft = () => S.room > 0;
 const hasRight = () => S.room < STAGES[S.stage].rooms.length - 1;
+// Tilted rooms: S.rot is how many quarter turns clockwise take the screen into the room's own frame, where
+// gravity points down. Everything runs in that frame; only drawing, the arrows and the room exits are turned.
+const ROT = { down: 0, right: 1, up: 2, left: 3 }, DIRS = ['up', 'right', 'down', 'left'];
+const roomGravity = () => { const g = cur().g; return g === undefined ? 1 : g; };
+const simKey = n => { const i = DIRS.indexOf(n); return i < 0 ? n : DIRS[(i - S.rot + 4) % 4]; };
+// is this side of the room (0 top, 1 right, 2 bottom, 3 left, room frame) the way to another room?
+const simOpen = side => { const d = (side - S.rot + 4) % 4; return d === 3 ? hasLeft() : d === 1 ? hasRight() : false; };
+function toDisp(x, y) { switch (S.rot) { case 1: return { x: y, y: DH - x }; case 2: return { x: DW - x, y: DH - y }; case 3: return { x: DW - y, y: x }; } return { x, y }; }
+function toSim(x, y) { switch (S.rot) { case 1: return { x: DH - y, y: x }; case 2: return { x: DW - x, y: DH - y }; case 3: return { x: y, y: DW - x }; } return { x, y }; }
+function vecToDisp(x, y) { switch (S.rot) { case 1: return { x: y, y: -x }; case 2: return { x: -x, y: -y }; case 3: return { x: -y, y: x }; } return { x, y }; }
+function vecToSim(x, y) { switch (S.rot) { case 1: return { x: -y, y: x }; case 2: return { x: -x, y: -y }; case 3: return { x: y, y: -x }; } return { x, y }; }
+function worldTransform(g, sh) {
+  const m = [[1, 0, 0, 1, 0, 0], [0, -1, 1, 0, 0, DH], [-1, 0, 0, -1, DW, DH], [0, 1, -1, 0, DW, 0]][S.rot];
+  g.setTransform(m[0], m[1], m[2], m[3], m[4] + sh, m[5]);
+}
 
 // ----- tiles -----
 function tileAt(tx, ty) {
-  if (ty < 0) return '#';
+  if (ty < 0) return simOpen(0) ? '.' : '#';
   if (ty >= H) return '.';
-  if (tx < 0) return hasLeft() ? '.' : '#';
-  if (tx >= W) return hasRight() ? '.' : '#';
+  if (tx < 0) return simOpen(3) ? '.' : '#';
+  if (tx >= W) return simOpen(1) ? '.' : '#';
   return S.grid[ty][tx];
 }
 function solidChar(c) {
@@ -475,8 +574,15 @@ function unstick(e) {
 
 // ----- room setup -----
 function loadRoom(stage, room, from) {
+  // walking off one room carries the hero's screen position and speed into the next, whichever way it is tilted
+  let arrive = null;
+  if (S.P && S.grid && (from === 'left' || from === 'right')) {
+    const P = S.P, d = toDisp(P.x + P.w / 2, P.y + P.h / 2), v = vecToDisp(P.vx, P.vy);
+    arrive = { y: d.y, vx: v.x, vy: v.y, rot: S.rot };
+  }
   S.stage = stage; S.room = room;
   const r = cur();
+  S.rot = ROT[r.grav || 'down']; H = r.map.length; W = r.map[0].length; VW = W * T; VH = H * T;
   S.grid = r.map.map(row => row.split(''));
   S.ch = { a: 0, b: 0, c: 0, d: 0 };
   S.ents = []; S.crates = []; S.bullets = []; S.sparks = []; S.touching = new Set();
@@ -497,8 +603,14 @@ function loadRoom(stage, room, from) {
   if (!S.P || from === 'start') S.P = newPlayer();
   const P = S.P;
   if (from === 'start' && start) { P.x = start.x; P.y = start.y; resetMotion(P); }
-  if (from === 'left') P.x = -P.w / 2 + 1;
-  if (from === 'right') P.x = VW - P.w / 2 - 1;
+  if (arrive) {
+    if (arrive.rot !== S.rot) { // a new tilt: come in falling, upright in the new frame
+      const v = vecToSim(arrive.vx, arrive.vy);
+      Object.assign(P, { state: 'air', crouch: false, w: 10, h: 20, vx: v.x, vy: v.y, windup: 0, spin: 0 });
+    }
+    const c = toSim(from === 'left' ? 1 : DW - 1, arrive.y);
+    P.x = c.x - P.w / 2; P.y = c.y - P.h / 2;
+  }
   if (P.state === 'swing') P.state = 'air';
   P.line = false;
   unstick(P);
@@ -509,7 +621,7 @@ function loadRoom(stage, room, from) {
   hintEl.textContent = r.hint || '';
 }
 function newPlayer() { return { x: 0, y: 0, w: 10, h: 20, vx: 0, vy: 0, state: 'air', crouch: false, side: 1, vf: -1, face: 1, inv: 0, coyote: 0, anim: 0, len: 0, line: false, ax: 0, ay: 0, hurt: 0, spin: 0 }; }
-function resetMotion(P) { const b = P.y + P.h; Object.assign(P, { vx: 0, vy: 0, state: 'air', crouch: false, line: false, inv: 0, w: 10, h: 20 }); P.y = b - 20; unstick(P); }
+function resetMotion(P) { const b = P.y + P.h; Object.assign(P, { vx: 0, vy: 0, state: 'air', crouch: false, line: false, inv: 0, w: 10, h: 20, windup: 0, webArm: false }); P.y = b - 20; unstick(P); }
 function restartRoom(full) {
   const P = S.P; loadRoom(S.stage, S.room, null);
   P.x = S.entry.x; P.y = S.entry.y; resetMotion(P); P.inv = 60;
@@ -535,6 +647,10 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   else if (e.code === 'KeyM') toggleMute();
   else if (e.code === 'KeyR' && S.mode === 'play') restartRoom(false);
+  else if (e.code === 'Minus' || e.code === 'Equal' || e.code === 'NumpadSubtract' || e.code === 'NumpadAdd') { // game speed, as in the original
+    S.speed = Math.max(0.25, Math.min(1.5, S.speed + (e.code === 'Minus' || e.code === 'NumpadSubtract' ? -0.25 : 0.25)));
+    flash('Game speed ' + Math.round(S.speed * 100) + '%');
+  }
   else if ((e.code === 'Enter' || e.code === 'Space') && S.mode !== 'play') { const b = card.querySelector('button.go'); if (b) { b.click(); e.preventDefault(); } }
 });
 addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) release(k); });
@@ -545,7 +661,7 @@ canvas.addEventListener('pointerdown', e => {
   audioInit();
   if (S.mode !== 'play') return;
   const r = canvas.getBoundingClientRect();
-  aimAt = { x: (e.clientX - r.left) / r.width * VW, y: (e.clientY - r.top) / r.height * VH };
+  aimAt = { x: (e.clientX - r.left) / r.width * DW, y: (e.clientY - r.top) / r.height * DH }; // screen coordinates
   e.preventDefault();
 });
 const pad = document.getElementById('pad');
@@ -609,31 +725,63 @@ function toggleMute() {
 }
 
 // ----- web line -----
-// trace a ray and report the first thing it meets: a sticky surface, a switch, an enemy, or something else
+// trace a ray and report the first thing it meets: a sticky surface, a switch, an enemy, or something else.
+// Walks the tile grid cell by cell and tests each body once, instead of sampling the ray every 2 px.
+function rayBox(x0, y0, dx, dy, bx, by, bw, bh) { // entry and exit distance of a ray through a box, or -1
+  let t0 = -Infinity, t1 = Infinity;
+  if (Math.abs(dx) < 1e-9) { if (x0 <= bx || x0 >= bx + bw) return -1; }
+  else { const a = (bx - x0) / dx, b = (bx + bw - x0) / dx; t0 = Math.min(a, b); t1 = Math.max(a, b); }
+  if (Math.abs(dy) < 1e-9) { if (y0 <= by || y0 >= by + bh) return -1; }
+  else { const a = (by - y0) / dy, b = (by + bh - y0) / dy; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }
+  return t0 <= t1 && t1 >= 4 ? Math.max(4, t0) : -1;
+}
 function trace(x0, y0, ang, range) {
-  const dx = Math.cos(ang), dy = Math.sin(ang);
-  for (let d = 4; d <= range; d += 2) {
-    const x = x0 + dx * d, y = y0 + dy * d;
-    for (const e of S.ents) if ((e.kind === 'robot' || e.kind === 'drone' || e.kind === 'turret') && !e.hidden && x > e.x - 1 && x < e.x + e.w + 1 && y > e.y - 1 && y < e.y + e.h + 1) return { what: 'foe', e, x, y, d };
-    for (const k of S.crates) if (x > k.x && x < k.x + k.w && y > k.y && y < k.y + k.h) return { what: 'block', x, y, d };
-    const tx = Math.floor(x / T), ty = Math.floor(y / T), c = tileAt(tx, ty);
-    if (x < 0 || x >= VW || y < 0 || y >= VH) return { what: 'none', x, y, d };
-    if (solidChar(c)) return { what: 'abc'.includes(c) ? 'switch' : stickyChar(c) ? 'stick' : 'block', x, y, d, tx, ty };
+  const dx = Math.cos(ang), dy = Math.sin(ang), start = 4;
+  let bt = Infinity, bwhat = null, be = null;
+  for (const e of S.ents) if ((e.kind === 'robot' || e.kind === 'drone' || e.kind === 'turret') && !e.hidden) {
+    const t = rayBox(x0, y0, dx, dy, e.x - 1, e.y - 1, e.w + 2, e.h + 2);
+    if (t >= 0 && t + 0.5 < bt) { bt = t + 0.5; bwhat = 'foe'; be = e; }
   }
-  return { what: 'none', x: x0 + dx * range, y: y0 + dy * range, d: range };
+  for (const k of S.crates) { const t = rayBox(x0, y0, dx, dy, k.x, k.y, k.w, k.h); if (t >= 0 && t + 0.5 < bt) { bt = t + 0.5; bwhat = 'block'; be = null; } }
+  if (bt > range) bt = Infinity;
+  const body = () => be ? { what: bwhat, e: be, x: x0 + dx * bt, y: y0 + dy * bt, d: bt } : { what: bwhat, x: x0 + dx * bt, y: y0 + dy * bt, d: bt };
+  let tx = Math.floor((x0 + dx * start) / T), ty = Math.floor((y0 + dy * start) / T), t = start;
+  const sx = dx > 1e-9 ? 1 : dx < -1e-9 ? -1 : 0, sy = dy > 1e-9 ? 1 : dy < -1e-9 ? -1 : 0;
+  let nx = sx ? ((sx > 0 ? (tx + 1) * T : tx * T) - x0) / dx : Infinity, ny = sy ? ((sy > 0 ? (ty + 1) * T : ty * T) - y0) / dy : Infinity;
+  const ddx = sx ? T / Math.abs(dx) : Infinity, ddy = sy ? T / Math.abs(dy) : Infinity;
+  while (t <= range) {
+    if (bt <= t) return body();
+    if (tx < 0 || tx >= W || ty < 0 || ty >= H) return { what: 'none', x: x0 + dx * t, y: y0 + dy * t, d: t };
+    const c = S.grid[ty][tx];
+    if (solidChar(c)) { const d = Math.min(range, t + 1); return { what: 'abc'.includes(c) ? 'switch' : stickyChar(c) ? 'stick' : 'block', x: x0 + dx * d, y: y0 + dy * d, d, tx, ty }; }
+    if (nx < ny) { t = nx; nx += ddx; tx += sx; } else { t = ny; ny += ddy; ty += sy; }
+  }
+  return bt < Infinity ? body() : { what: 'none', x: x0 + dx * range, y: y0 + dy * range, d: range };
+}
+// keyboard aim: look up to 35 degrees either side for something worth hitting, nearest angle first
+function assistAngle(cx, cy, ang) {
+  for (let i = 0; i <= 14; i++) for (const sgn of i ? [1, -1] : [1]) {
+    const a = ang + sgn * i * Math.PI / 72, r = trace(cx, cy, a, WEB_RANGE);
+    if (r.what === 'stick' || r.what === 'switch' || r.what === 'foe') return a;
+  }
+  return ang;
+}
+// where the arrows point the web. Modern: any of 8 directions. Classic: the original's four, relative to the way
+// he faces (forward, up, diagonally up, diagonally down). No arrows means straight ahead, away from a wall.
+function aimAngle(P, ix, iy, classic) {
+  const f = P.state === 'wall' ? -P.side : P.face;
+  if (classic) return iy < 0 ? (ix ? Math.atan2(-1, f) : -Math.PI / 2) : iy > 0 ? Math.atan2(1, f) : Math.atan2(0, f);
+  if (!ix && !iy) return Math.atan2(0, f);
+  return Math.atan2(iy, ix);
+}
+function webTarget(P, ang) {
+  const cx = P.x + P.w / 2, cy = P.y + P.h / 2, a = assistAngle(cx, cy, ang);
+  return trace(cx, cy, a, WEB_RANGE);
 }
 function fireWeb(ang, assist) {
   const P = S.P;
   const cx = P.x + P.w / 2, cy = P.y + P.h / 2;
-  if (assist) {
-    // keyboard aim: look up to 35 degrees either side for something worth hitting, nearest angle first
-    let best = null;
-    scan: for (let i = 0; i <= 14; i++) for (const sgn of i ? [1, -1] : [1]) {
-      const a = ang + sgn * i * Math.PI / 72, r = trace(cx, cy, a, WEB_RANGE);
-      if (r.what === 'stick' || r.what === 'switch' || r.what === 'foe') { best = a; break scan; }
-    }
-    if (best !== null) ang = best;
-  }
+  if (assist) ang = assistAngle(cx, cy, ang);
   sfx('web');
   // the line is instant: it lands on whatever the ray meets first
   const r = trace(cx, cy, ang, WEB_RANGE);
@@ -672,11 +820,11 @@ function updateTouches() {
 function hurt(dmg, srcX, kind) {
   const P = S.P;
   if (P.inv > 0 || S.mode !== 'play') return;
-  S.energy -= dmg; P.inv = 70; P.hurt = 12; S.shake = 6;
+  S.energy -= dmg; P.inv = 70; P.hurt = 12; S.shake = 6; P.windup = 0;
   sfx(kind === 'zap' ? 'zap' : 'hurt');
   const cx = P.x + P.w / 2;
   P.line = false; if (P.state !== 'air') reshape(P, 'air', false, P.state === 'ceil' ? 'top' : P.state === 'wall' ? (P.side > 0 ? 'right' : 'left') : 'bottom') || Object.assign(P, { state: 'air' });
-  P.vx = cx < srcX ? -2.2 : 2.2; P.vy = -3.6;
+  P.vx = (cx < srcX ? -2.2 : 2.2) * PH.imp; P.vy = -3.6 * PH.imp;
   if (S.energy <= 0) die();
 }
 function die() {
@@ -690,7 +838,6 @@ function die() {
 // The hero moves along whatever surface he is on, as in the original: floor, wall or ceiling.
 // Keys along the surface walk him; the key pointing into it crouches; the key pointing away stands
 // up, or leaves the surface when he is already standing. Up with no wall to climb jumps.
-const CROUCH = RUN; // crouched or upright, on any surface, he moves at one speed
 function shapeOf(st, cr) { return cr ? { w: 12, h: 12 } : st === 'wall' ? { w: 20, h: 10 } : { w: 10, h: 20 }; }
 // change state and body shape, keeping the named edge or corner in place; false if there is no room
 function reshape(P, st, cr, anchor) {
@@ -754,43 +901,56 @@ function wrapFloorEdge(P) {
   return placeIf(P, 'wall', dir > 0 ? (tx + 1) * T : tx * T - w, ty * T, { side: -dir, vf: 1 }) && stickySide(P, -dir);
 }
 function updatePlayer() {
-  const P = S.P, L = keys.has('left'), R = keys.has('right');
-  let U = keys.has('up'), D = keys.has('down');
+  // arrows mean screen directions; in a tilted room they are turned into the room's own frame
+  const kd = n => keys.has(simKey(n)), pd = n => pressed.has(simKey(n));
+  const P = S.P, L = kd('left'), R = kd('right'), classic = PH === FEEL.classic, gs = roomGravity();
+  let U = kd('up'), D = kd('down');
   let ix = (R ? 1 : 0) - (L ? 1 : 0), iy = (D ? 1 : 0) - (U ? 1 : 0);
   const jumpP = pressed.has('jump'), webP = pressed.has('web');
-  let upP = pressed.has('up'), downP = pressed.has('down'), leftP = pressed.has('left'), rightP = pressed.has('right');
-  if (ix && P.state !== 'wall') P.face = ix;
+  let upP = pd('up'), downP = pd('down'), leftP = pd('left'), rightP = pd('right');
+  const webHeld = keys.has('web');
+  if (ix && P.state !== 'wall' && !(webHeld && P.webArm && classic)) P.face = ix;
   P.moving = false;
   if (P.inv > 0) P.inv--;
   if (P.hurt > 0) P.hurt--;
 
-  // web, as in the original: fire + direction. Hold fire and press an arrow to shoot that way, or let go of
-  // fire with no arrow to shoot straight ahead. Arrows only aim while fire is held. Fire again lets go.
-  const webHeld = keys.has('web');
-  const shoot = (dx, dy) => {
-    if (P.crouch) { flash('Stand up to fire a web'); return; }
-    if (!dx && !dy) { if (P.state === 'wall') dx = -P.side; else dx = P.face; }
-    fireWeb(Math.atan2(dy, dx), true);
-  };
+  // web, as in the original: hold fire to take aim, steer the aim with the arrows, let go to shoot. The line
+  // lands at once. In mid-air, fire + arrow shoots straight away. Fire again lets go of the line.
+  const airborne = P.state === 'air' || P.state === 'swing';
   if (aimAt) {
+    const a = toSim(aimAt.x, aimAt.y);
     if (P.line) { P.line = false; if (P.state === 'swing') P.state = 'air'; }
     else if (P.crouch) flash('Stand up to fire a web');
-    else fireWeb(Math.atan2(aimAt.y - (P.y + P.h / 2), aimAt.x - (P.x + P.w / 2)), false);
-    aimAt = null;
+    else fireWeb(Math.atan2(a.y - (P.y + P.h / 2), a.x - (P.x + P.w / 2)), false);
+    aimAt = null; P.webArm = false;
   } else if (webP) {
     if (P.line) { P.line = false; if (P.state === 'swing') P.state = 'air'; P.webArm = false; }
-    else if (ix || iy) { shoot(ix, iy); P.webArm = false; }
-    else P.webArm = true;
-  } else if (P.webArm && webHeld && (upP || downP || leftP || rightP)) { shoot(ix, iy); P.webArm = false; }
-  else if (P.webArm && !webHeld) { shoot(0, 0); P.webArm = false; }
+    else if (P.crouch) flash('Stand up to fire a web');
+    else if (airborne && (ix || iy)) { fireWeb(aimAngle(P, ix, iy, classic), true); P.webArm = false; }
+    else { P.webArm = true; P.aim = aimAngle(P, ix, iy, classic); }
+  } else if (P.webArm && webHeld) {
+    if (P.crouch || P.line) P.webArm = false;
+    else if (airborne && (upP || downP || leftP || rightP)) { fireWeb(aimAngle(P, ix, iy, classic), true); P.webArm = false; }
+    else {
+      if (classic && ix && P.state !== 'wall' && ix === -P.face && (leftP || rightP)) P.face = ix; // back turns round, as in the original
+      if (ix || iy) P.aim = aimAngle(P, ix, iy, classic);
+    }
+  } else if (P.webArm && !webHeld) { fireWeb(P.aim, true); P.webArm = false; }
+  P.aimAt = P.webArm ? webTarget(P, P.aim) : null;
   if (webHeld) { ix = 0; iy = 0; U = D = false; upP = downP = leftP = rightP = false; } // aiming, not moving
   if (P.line && !solidChar(tileAt(P.atx, P.aty))) { P.line = false; if (P.state === 'swing') P.state = 'air'; } // its block vanished
   if (P.line && P.state !== 'swing') P.len = lineDist(P); // a line from a surface hangs slack until you jump off
 
   switch (P.state) {
     case 'ground': {
-      const sp = P.crouch ? CROUCH : RUN;
-      if (ix && Math.abs(P.vx) > sp && Math.sign(P.vx) === ix) P.vx *= 0.96;
+      const sp = PH.RUN; // crouched or upright, on any surface, he moves at one speed
+      if (P.windup) { // classic: a crouch before every jump, then a fixed arc
+        if (--P.windup > 0) break;
+        if (leave(P, 'bottom')) { P.vx = P.wvx; P.vy = -PH.JUMP; P.jumping = true; sfx('jump'); move(P, -1, 'y'); startSwingIfLined(P); }
+        break;
+      }
+      if (classic) P.vx = ix * sp; // no run-up and no skid: he starts and stops at once
+      else if (ix && Math.abs(P.vx) > sp && Math.sign(P.vx) === ix) P.vx *= 0.96;
       else if (ix) P.vx += Math.max(-0.45, Math.min(0.45, ix * sp - P.vx));
       else P.vx *= Math.abs(P.vx) < 0.2 ? 0 : 0.72;
       P.anim += Math.abs(P.vx) * 0.13;
@@ -812,20 +972,27 @@ function updatePlayer() {
       }
       if (downP && !P.crouch) { reshape(P, 'ground', true, 'bottom'); break; }
       if ((upP || jumpP) && P.crouch) { if (!reshape(P, 'ground', false, 'bottom') || !jumpP) break; }
-      if (jumpP || (upP && !P.crouch)) { if (leave(P, 'bottom')) { P.vy = -JUMP; P.jumping = true; sfx('jump'); move(P, -1, 'y'); startSwingIfLined(P); } break; }
+      if (jumpP || (upP && !P.crouch)) {
+        if (classic) { P.windup = 7; P.wvx = P.vx; P.vx = 0; break; }
+        if (leave(P, 'bottom')) { P.vy = -PH.JUMP; P.jumping = true; sfx('jump'); move(P, -1, 'y'); startSwingIfLined(P); }
+        break;
+      }
       if (!onFloor(P) && (P.crouch || D) && wrapFloorEdge(P)) break;
       if (!onFloor(P) && leave(P, 'bottom')) { P.coyote = 5; P.vy = 0; startSwingIfLined(P); }
       break;
     }
     case 'air': {
-      if (P.coyote > 0) { P.coyote--; if (jumpP) { P.vy = -JUMP; P.coyote = 0; P.jumping = true; sfx('jump'); } }
+      if (P.coyote > 0) { P.coyote--; if (jumpP) { P.vy = -PH.JUMP; P.coyote = 0; P.jumping = true; sfx('jump'); } }
+      const ac = 0.35 * PH.acc;
       if (ix) {
-        if (Math.abs(P.vx) > RUN && Math.sign(P.vx) === ix) P.vx *= 0.995;
-        else P.vx += Math.max(-0.35, Math.min(0.35, ix * RUN - P.vx));
-      } else P.vx *= 0.985;
-      if (P.jumping && !keys.has('jump') && !U && P.vy < -2.4) P.vy = -2.4; // let go early for a short hop
+        if (Math.abs(P.vx) > PH.RUN && Math.sign(P.vx) === ix) P.vx *= 0.995;
+        else P.vx += Math.max(-ac, Math.min(ac, ix * PH.RUN - P.vx));
+      } else if (!classic) P.vx *= 0.985;
+      if (!classic && P.jumping && !keys.has('jump') && !U && P.vy < -2.4) P.vy = -2.4; // let go early for a short hop
       if (P.vy >= 0) P.jumping = false;
-      P.vy = Math.min(P.vy + G, 7.5);
+      if (gs === 0) { // weightless: the arrows nudge him up and down as well
+        if (iy) P.vy += Math.max(-ac, Math.min(ac, iy * PH.RUN - P.vy)); else P.vy *= 0.99;
+      } else P.vy = Math.min(P.vy + PH.G * gs, PH.MAXFALL);
       const bx = move(P, P.vx, 'x');
       if (bx) { const s = Math.sign(P.vx) || ix; if (ix && ix === s && stickySide(P, s) && grabWall(P, s)) break; P.vx = 0; }
       const by = move(P, P.vy, 'y');
@@ -837,13 +1004,13 @@ function updatePlayer() {
       break;
     }
     case 'wall': {
-      const s = P.side, sp = P.crouch ? CROUCH : CRAWL;
-      if (jumpP) { if (leave(P, s > 0 ? 'right' : 'left')) { P.vx = -s * 2.8; P.vy = -5.6; P.face = -s; sfx('jump'); startSwingIfLined(P); } break; }
+      const s = P.side, sp = PH.RUN;
+      if (jumpP) { if (leave(P, s > 0 ? 'right' : 'left')) { P.vx = -s * 2.8 * PH.imp; P.vy = -5.6 * PH.imp; P.face = -s; sfx('jump'); startSwingIfLined(P); } break; }
       const intoP = s > 0 ? rightP : leftP, awayP = s > 0 ? leftP : rightP;
       if (intoP && !P.crouch) { reshape(P, 'wall', true, s > 0 ? 'right' : 'left'); break; }
       if (awayP) {
         if (P.crouch) reshape(P, 'wall', false, s > 0 ? 'right' : 'left');
-        else if (leave(P, s > 0 ? 'right' : 'left')) { P.vx = -s * 1.6; P.vy = -1.5; P.face = -s; startSwingIfLined(P); }
+        else if (leave(P, s > 0 ? 'right' : 'left')) { P.vx = -s * 1.6 * PH.imp; P.vy = -1.5 * PH.imp; P.face = -s; startSwingIfLined(P); }
         break;
       }
       if (iy) {
@@ -855,13 +1022,13 @@ function updatePlayer() {
       if (!stickySide(P, s)) {
         if (iy < 0 && popOver(P, s)) break;
         if (iy > 0 && wrapWallBottom(P, s)) break;
-        if (leave(P, s > 0 ? 'right' : 'left')) { P.vx = iy < 0 ? s * 1.6 : 0; P.vy = iy < 0 ? -3.4 : 0; startSwingIfLined(P); }
+        if (leave(P, s > 0 ? 'right' : 'left')) { P.vx = iy < 0 ? s * 1.6 * PH.imp : 0; P.vy = iy < 0 ? -3.4 * PH.imp : 0; startSwingIfLined(P); }
       }
       break;
     }
     case 'ceil': {
-      const sp = P.crouch ? CROUCH : CRAWL;
-      if (jumpP || (downP && !P.crouch)) { if (leave(P, 'top')) { P.vy = 0.5; startSwingIfLined(P); } break; }
+      const sp = PH.RUN;
+      if (jumpP || (downP && !P.crouch)) { if (leave(P, 'top')) { P.vy = 0.5 * PH.imp; startSwingIfLined(P); } break; }
       if (downP && P.crouch) { reshape(P, 'ceil', false, 'top'); break; }
       if (upP && !P.crouch) { reshape(P, 'ceil', true, 'top'); break; }
       if (ix) {
@@ -874,10 +1041,10 @@ function updatePlayer() {
       break;
     }
     case 'swing': {
-      if (jumpP) { P.line = false; P.state = 'air'; P.vy = Math.min(P.vy, 0) - 2.6; P.vx *= 1.1; sfx('jump'); break; }
-      if (U) P.len = Math.max(6, P.len - 2.6); // climb the line
-      if (D) P.len = Math.min(600, P.len + 2.6);
-      P.vx += ix * 0.2; P.vy += G; P.vx *= 0.999;
+      if (jumpP) { P.line = false; P.state = 'air'; P.vy = Math.min(P.vy, 0) - 2.6 * PH.imp; P.vx *= 1.1; sfx('jump'); break; }
+      if (U) P.len = Math.max(6, P.len - PH.CLIMB); // climb the line
+      if (D) P.len = Math.min(600, P.len + PH.CLIMB);
+      P.vx += ix * 0.2 * PH.acc * (gs || 0.3); P.vy += PH.G * gs; P.vx *= 0.999;
       const bx = move(P, P.vx, 'x');
       if (bx) { const s = Math.sign(P.vx); if (ix === s && stickySide(P, s) && grabWall(P, s)) { P.line = false; break; } P.vx *= -0.2; }
       const by = move(P, P.vy, 'y');
@@ -903,7 +1070,7 @@ function updatePlayer() {
     }
   }
   // tumble: somersault through the air when moving fast sideways
-  if (P.state === 'air' && !P.line && Math.abs(P.vx) > 1.6) P.spin += Math.sign(P.vx) * 0.21;
+  if (P.state === 'air' && !P.line && Math.abs(P.vx) > 1.6 * PH.imp) P.spin += Math.sign(P.vx) * 0.21;
   else if (P.state !== 'air' && P.state !== 'swing') P.spin = 0;
   else P.spin -= (P.spin - Math.round(P.spin / (2 * Math.PI)) * 2 * Math.PI) * 0.2;
 
@@ -917,17 +1084,17 @@ function updatePlayer() {
     else if (tilesIn(P.x, P.y, P.w, P.h, (c, tx) => c === 'j' && beamPhase(tx) === 'on' && P.x + P.w > tx * T + 5 && P.x < tx * T + 11)) hurt(30, back, 'zap');
     else if (railPhase() === 'on' && (tilesIn(P.x, P.y - 1, P.w, P.h + 2, c => c === 'k') || tilesIn(P.x - 1, P.y, P.w + 2, P.h, c => c === 'k'))) hurt(34, back, 'zap');
   }
-  // room edges
-  const cx = P.x + P.w / 2;
-  if (cx < 0 && hasLeft()) loadRoom(S.stage, S.room - 1, 'right');
-  else if (cx > VW && hasRight()) loadRoom(S.stage, S.room + 1, 'left');
+  // room edges, in screen terms: off the left or right of the screen leads to the next room
+  const scr = toDisp(P.x + P.w / 2, P.y + P.h / 2);
+  if (scr.x < 0 && hasLeft()) loadRoom(S.stage, S.room - 1, 'right');
+  else if (scr.x > DW && hasRight()) loadRoom(S.stage, S.room + 1, 'left');
   else if (P.y > VH + 4) { S.energy -= 30; sfx('hurt'); if (S.energy <= 0) die(); else restartRoom(false); }
 }
 
 // ----- other actors -----
 function updateCrates() {
   for (const k of S.crates) {
-    k.vy = Math.min(k.vy + G, 7);
+    k.vy = Math.min(k.vy + G * roomGravity(), 7);
     if (move(k, k.vy, 'y')) k.vy = 0;
   }
 }
@@ -941,12 +1108,12 @@ function losTo(x0, y0, x1, y1) {
   return true;
 }
 function updateEnts() {
-  const P = S.P, pcx = P.x + P.w / 2, pcy = P.y + P.h / 2, last = S.stage === 3 && S.room === 2;
+  const P = S.P, pcx = P.x + P.w / 2, pcy = P.y + P.h / 2, last = STAGES[S.stage].final && S.room === STAGES[S.stage].rooms.length - 1;
   for (const e of S.ents) {
     e.t++;
     if (e.stun > 0) e.stun--;
     if (e.kind === 'robot') {
-      e.vy = Math.min(e.vy + G, 6);
+      e.vy = Math.min(e.vy + G * roomGravity(), 6);
       if (move(e, e.vy, 'y')) e.vy = 0;
       if (e.stun) continue;
       const ahead = e.vx > 0 ? e.x + e.w + 1 : e.x - 2;
@@ -1066,6 +1233,10 @@ function drawBackdrop(g, s) {
   } else if (s === 2) { // shelves of props
     g.fillStyle = '#cfe2d5'; for (let y = 40; y < VH; y += 56) g.fillRect(0, y, VW, 4);
     for (let i = 0; i < 40; i++) { g.fillStyle = ['#bfd8c8', '#d6e6d0', '#c4d4cf'][i % 3]; g.fillRect((i * 47) % VW, 40 + 56 * (i % 5) - 14, 10 + i % 3 * 4, 14); }
+  } else if (s === 3) { // stunt rig: scaffold poles and cross-braces
+    g.strokeStyle = '#cfd8d6'; g.lineWidth = 3;
+    for (let x = 24; x < VW; x += 96) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, VH); g.stroke(); }
+    g.lineWidth = 2; for (let x = 24; x < VW - 96; x += 96) for (let y = 0; y < VH; y += 96) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 96, y + 96); g.moveTo(x + 96, y); g.lineTo(x, y + 96); g.stroke(); }
   } else { // film strip
     g.fillStyle = '#ecd2c0'; for (let y = 20; y < VH; y += 80) { g.fillRect(0, y, VW, 34); }
     g.fillStyle = '#f8ece2'; for (let y = 20; y < VH; y += 80) for (let x = 4; x < VW; x += 14) { g.fillRect(x, y + 3, 7, 5); g.fillRect(x, y + 26, 7, 5); }
@@ -1272,7 +1443,13 @@ function drawEnts(g) {
       g.fillStyle = '#f0c9a0'; g.beginPath(); g.arc(x + 8 + wig, y + 1, 3, 0, 7); g.fill();
       g.fillStyle = '#3d424b'; g.fillRect(x + 6, y + 10, 2, 5); g.fillRect(x + 9, y + 10, 2, 5);
       g.fillStyle = '#e9e2cf'; g.fillRect(x + 4, y + 5, 9, 1.4); g.fillRect(x + 4, y + 8, 9, 1.4);
-      if (f % 90 < 50) { g.fillStyle = '#fffdf8'; g.strokeStyle = '#4a463f'; g.lineWidth = 1; g.fillRect(x - 6, y - 16, 28, 10); g.strokeRect(x - 5.5, y - 15.5, 27, 9); g.fillStyle = '#2b2a28'; g.font = 'bold 8px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('HELP!', Math.round(x + 8), Math.round(y - 8)); }
+      if (f % 90 < 50) { // the speech bubble stays upright on screen, even in a tilted room
+        const d = toDisp(x + 8, y - 11), bx = Math.round(d.x) - 14, by = Math.round(d.y) - 5;
+        g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = '#fffdf8'; g.strokeStyle = '#4a463f'; g.lineWidth = 1; g.fillRect(bx, by, 28, 10); g.strokeRect(bx + 0.5, by + 0.5, 27, 9);
+        g.fillStyle = '#2b2a28'; g.font = 'bold 8px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('HELP!', bx + 14, by + 8);
+        g.restore();
+      }
     }
     if (e.stun) { g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i < 4; i++) { g.moveTo(e.x - 1, e.y + i * e.h / 3); g.lineTo(e.x + e.w + 1, e.y + e.h - i * e.h / 3); } g.stroke(); }
   }
@@ -1291,13 +1468,24 @@ function drawWeb(g) {
   }
   if (S.webFade) { g.globalAlpha = S.webFade.t / 8; line(cx, cy, S.webFade.x1, S.webFade.y1); g.globalAlpha = 1; }
 }
+// while fire is held: an arm raised toward the aim and a marker where the line will land
+function drawAim(g) {
+  const P = S.P, r = P.aimAt;
+  if (!P.webArm || !r || S.mode !== 'play') return;
+  const cx = P.x + P.w / 2, cy = P.y + P.h / 2, a = Math.atan2(r.y - cy, r.x - cx);
+  g.lineCap = 'round'; g.strokeStyle = C_SUIT; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy - 2); g.lineTo(cx + Math.cos(a) * 9, cy - 2 + Math.sin(a) * 9); g.stroke();
+  const good = r.what === 'stick' || r.what === 'switch' || r.what === 'foe', col = good ? '#e0533d' : '#8a857c';
+  g.strokeStyle = col; g.lineWidth = 1; g.setLineDash([2, 4]); g.beginPath(); g.moveTo(cx + Math.cos(a) * 11, cy + Math.sin(a) * 11); g.lineTo(r.x, r.y); g.stroke(); g.setLineDash([]);
+  g.lineWidth = 1.5; g.beginPath(); g.arc(r.x, r.y, good ? 4 + (S.frame >> 3) % 2 : 3, 0, 7); g.stroke();
+  if (good) { g.beginPath(); g.moveTo(r.x - 7, r.y); g.lineTo(r.x - 3, r.y); g.moveTo(r.x + 3, r.y); g.lineTo(r.x + 7, r.y); g.moveTo(r.x, r.y - 7); g.lineTo(r.x, r.y - 3); g.moveTo(r.x, r.y + 3); g.lineTo(r.x, r.y + 7); g.stroke(); }
+}
 let alpha = 1;
 function render() {
   const g = ctx;
   g.setTransform(1, 0, 0, 1, 0, 0);
   if (!S.grid) return;
   const sh = S.shake ? (Math.random() - 0.5) * S.shake : 0;
-  g.setTransform(1, 0, 0, 1, sh, 0);
+  worldTransform(g, sh);
   g.drawImage(bake, 0, 0);
   drawDynamicTiles(g);
   drawEnts(g);
@@ -1305,7 +1493,7 @@ function render() {
     // draw Wren between the last two physics steps so motion stays smooth on fast displays
     const P = S.P, x = P.x, y = P.y, k = Math.min(1, alpha);
     if (P.px !== undefined && Math.abs(P.px - x) < 24 && Math.abs(P.py - y) < 24) { P.x = P.px + (x - P.px) * k; P.y = P.py + (y - P.py) * k; }
-    drawWeb(g); drawWren(g); P.x = x; P.y = y;
+    drawWeb(g); drawWren(g); drawAim(g); P.x = x; P.y = y;
   }
   for (const s of S.sparks) { g.fillStyle = s.col; g.globalAlpha = Math.min(1, s.t / 10); g.fillRect(s.x, s.y, 2, 2); }
   g.globalAlpha = 1;
@@ -1313,8 +1501,8 @@ function render() {
   if (S.msg && S.mode === 'play') {
     g.font = 'bold 11px system-ui,sans-serif'; g.textAlign = 'center';
     const w = g.measureText(S.msg.text).width + 16;
-    g.fillStyle = 'rgba(255,253,248,.92)'; g.fillRect(VW / 2 - w / 2, 8, w, 18); g.strokeStyle = '#2b2a28'; g.strokeRect(VW / 2 - w / 2 + 0.5, 8.5, w - 1, 17);
-    g.fillStyle = '#2b2a28'; g.fillText(S.msg.text, VW / 2, 21);
+    g.fillStyle = 'rgba(255,253,248,.92)'; g.fillRect(DW / 2 - w / 2, 8, w, 18); g.strokeStyle = '#2b2a28'; g.strokeRect(DW / 2 - w / 2 + 0.5, 8.5, w - 1, 17);
+    g.fillStyle = '#2b2a28'; g.fillText(S.msg.text, DW / 2, 21);
   }
   eBar.style.width = Math.max(0, S.energy) + '%';
   livesEl.textContent = STAGES[S.stage].practice ? '∞' : '♥'.repeat(Math.max(0, S.lives)) + '♡'.repeat(Math.max(0, 3 - S.lives));
@@ -1339,7 +1527,9 @@ function setMode(m) {
       <p>The Projectionist has locked the film crew inside their own sets, and your brother Ossie is up in the booth. Climb any rough wall, swing on your web line, trip switches from afar and get everyone out.</p>
       <div class="btns"><button class="go" data-a="play">${save.unlocked > 1 ? 'Continue' : 'Play'}</button></div>
       <div class="sets">${STAGES.slice(0, CAMPAIGN).map((s, i) => `<button data-set="${i}" ${i < save.unlocked ? '' : 'disabled'}>Set ${i + 1}: ${s.name}</button>`).join('')}</div>
-      <div class="btns"><button data-set="${PRACTICE}">Stunt Rehearsal: practise moves against cycling traps</button></div>`;
+      <div class="btns"><button data-set="${PRACTICE}">Stunt Rehearsal: practise moves against cycling traps</button></div>
+      <div class="btns"><button data-a="feel" aria-pressed="${save.feel === 'classic'}">Feel: ${save.feel === 'classic' ? 'Classic (1990)' : 'Modern'}</button></div>
+      <p class="sub">${save.feel === 'classic' ? 'Classic moves like the DOS original: slow, deliberate steps drawn at 9 frames a second, a crouch before each short jump, and the four web aims.' : 'Modern is quick and smooth. Classic plays like the 1990 DOS game.'} <kbd>-</kbd> <kbd>=</kbd> change the game speed.</p>`;
   } else if (m === 'paused') {
     h = `<h2>Paused</h2><p>${STAGES[S.stage].name} · ${cur().name}</p><p class="sub">${cur().hint}</p>
       <div class="btns"><button class="go" data-a="resume">Resume</button><button data-a="restart">Restart room</button><button data-a="menu">Title</button></div>`;
@@ -1365,6 +1555,7 @@ function setMode(m) {
     else if (a === 'resume') setMode('play');
     else if (a === 'restart') { setMode('play'); restartRoom(false); }
     else if (a === 'menu') { loadRoom(0, 0, 'start'); setMode('title'); }
+    else if (a === 'feel') { save.feel = save.feel === 'classic' ? 'modern' : 'classic'; PH = FEEL[save.feel]; persist(); setMode('title'); }
     else if (a === 'next') startStage(S.stage + 1);
     else if (a === 'again') startStage(S.stage);
   };
@@ -1374,13 +1565,17 @@ function togglePause() { if (S.mode === 'play') setMode('paused'); else if (S.mo
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'play') setMode('paused'); });
 
 // ----- main loop -----
-let acc = 0, lastT = 0;
+let acc = 0, lastT = 0, lastTick = -1;
 function frame(t) {
   const dt = Math.min(0.1, (t - lastT) / 1000 || 0); lastT = t; acc += dt;
   pollGamepad();
+  acc += dt * (S.speed - 1);
   while (acc >= 1 / 60) { step(); acc -= 1 / 60; }
-  alpha = S.mode === 'play' ? acc * 60 : 1;
-  render();
+  if (PH === FEEL.classic) { // classic draws in steps, like the original's 9 frames a second
+    alpha = 1;
+    const tick = Math.floor(t / 110);
+    if (tick !== lastTick || S.mode !== 'play') { lastTick = tick; render(); }
+  } else { alpha = S.mode === 'play' ? acc * 60 : 1; render(); }
   requestAnimationFrame(frame);
 }
 loadRoom(0, 0, 'start');

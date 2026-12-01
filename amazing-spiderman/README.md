@@ -4,16 +4,17 @@ A browser remake of the 1990 DOS game The Amazing Spider-Man (Oxford Digital Ent
 
 ## Play
 
-The Projectionist has tied up the crew of the Lumen Lot inside their own sets. Work through four sets of three rooms and free the crew member at the end of each; your brother Ossie is in the last one. Rooms flip like screens: walk off an open edge to reach the next one.
+The Projectionist has tied up the crew of the Lumen Lot inside their own sets. Work through five sets of three rooms and free the crew member at the end of each; your brother Ossie is in the last one. Rooms flip like screens: walk off an open edge to reach the next one.
 
 | | |
 | --- | --- |
 | Move | Arrows or `W` `A` `S` `D` move along whatever surface Wren is on: floor, wall or ceiling. The arrow pointing into the surface crouches, the one pointing away stands up, and pressed again while standing leaves the surface |
 | Climb | Walk into a rough wall, or press `↑` facing one. Press `↑` in a jump to grab a ceiling. Walking or crawling past the edge of a rough block carries on round the corner (off a floor edge, hold `↓` or be crouched) |
 | Jump | `↑` on a floor with no wall to climb, or `Z`, `Space` or `J` from any surface. Hold for a full jump, tap for a hop |
-| Web | Hold `X` (or `K`, `C`) and press an arrow to fire that way, or tap `X` alone to fire straight ahead (away from a wall you cling to). Arrows only aim while `X` is held. A click or tap on the screen fires at that spot. Fire again to let go. No webs while crouching |
+| Web | Hold `X` (or `K`, `C`) to take aim, steer the aim with the arrows, and let go to shoot; with no arrow it goes straight ahead (away from a wall you cling to). A marker shows where the line will land. In the air, `X` + an arrow shoots at once. A click or tap on the screen fires at that spot. Fire again to let go. No webs while crouching |
 | Swing | A line fired from a surface hangs slack; jump or step off to swing on it. `←` `→` pump, `↑` `↓` climb up or down the line. Climb to the top and Wren catches hold of the ceiling or wall the line is stuck to |
 | Restart room | `R` (free; use it if a crate gets stuck) |
+| Game speed | `-` slower, `=` faster (25% to 150%), like the original's speed keys |
 | Pause / mute | `P` or `Esc` / `M` |
 | Touch | On-screen pad, WEB and JUMP buttons (hold WEB and press a direction to aim); tap the screen to fire at a spot |
 | Gamepad | D-pad or stick moves, A jumps, X/B/RT fires the web, Start pauses |
@@ -42,6 +43,14 @@ A practice room, open from the title screen (or `?set=practice`), for trying eve
 - A ceiling turret pops up, fires for a while and hides again.
 - Portals spawn drones and a floor hatch spawns robots; each lasts a while, then vanishes in a puff.
 
+## Tilt Stage
+
+The fourth set is built on a stunt rig, after the original's space set where every room has its own gravity. The Moon Set has low gravity, the Side Set is built on its side (gravity pulls to the right of the screen, and you fall through a gap in the "floor" into the next room) and the Upside-Down Set has gravity pulling up. The arrows always mean the screen direction.
+
+## Classic feel
+
+The title screen switches between **Modern** (quick and smooth) and **Classic (1990)**, which uses the numbers measured from the DOS original (see [RE.md](RE.md)): Wren walks 2.3 tiles a second with no run-up or skid, crouches for a moment before every jump, jumps 1.6 tiles high with 1.2 s in the air, has little air control, and is drawn at the original's 9 frames a second. Webs aim the original's four ways relative to facing: forward, up, diagonally up and diagonally down (`←`/`→` the other way turns round). The choice is saved in the browser.
+
 ## Layout
 
-`index.html` holds everything: the room maps (30 by 18 tiles, as strings at the top of the script with a legend), the physics (fixed 60 Hz step; ground, air, wall, ceiling and swing states), actors, drawing and the UI. `?set=2&room=3` jumps straight to a room for testing; `?set=practice` opens the practice room. `window.TL` exposes the state and a `sim(frames)` stepper for scripted tests and the screenshot recipe.
+`index.html` holds everything: the room maps (30 by 18 tiles, or 18 by 30 for a room tipped on its side, as strings at the top of the script with a legend), the physics (fixed 60 Hz step; ground, air, wall, ceiling and swing states, run in each room's own gravity frame and turned only for drawing, the arrows and the exits), actors, drawing and the UI. `?set=2&room=3` jumps straight to a room for testing; `?set=practice` opens the practice room. `window.TL` exposes the state and a `sim(frames)` stepper for scripted tests and the screenshot recipe.
