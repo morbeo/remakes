@@ -142,6 +142,17 @@ def liero(pg):
     return "#cv"
 
 
+def amazing_spiderman(pg):
+    # set 1, mid-swing over the spike pit of the Catwalk Gap
+    pg.evaluate("""() => { TL.startStage(0); TL.loadRoom(0, 1, null); TL.restartRoom(true); TL.S.mode = 'play';
+      const hold = (ks, n) => { ks.forEach(k => TL.press(k)); TL.sim(n); ks.forEach(k => TL.release(k)); };
+      hold(['right'], 30); hold(['up'], 100); hold(['right'], 4); hold(['up', 'right', 'web'], 1); TL.sim(3);
+      hold(['jump'], 1); hold(['right'], 40);
+      TL.setMode('play'); TL.S.mode = 'shot'; }""")
+    pg.wait_for_timeout(200)
+    return "#c"
+
+
 def default(pg):
     pg.wait_for_timeout(1000)
     return "canvas"
@@ -152,7 +163,7 @@ RECIPES = {"elasto-mania": elasto_mania, "clockwerx": clockwerx,
            "little-computer-people": little_computer_people, "lode-runner": lode_runner,
            "spacewar": spacewar, "spy-vs-spy": spy_vs_spy, "virtua-cop": virtua_cop,
            "marble-madness": marble_madness, "bolo": bolo, "diamond-mine": diamond_mine,
-           "liero": liero}
+           "liero": liero, "amazing-spiderman": amazing_spiderman}
 
 # Scale the element shot down in the page and encode it as WebP there, so no image library is needed.
 ENCODE = """async ([src, w]) => {
