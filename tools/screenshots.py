@@ -132,6 +132,16 @@ def diamond_mine(pg):
     return "#c"
 
 
+def liero(pg):
+    # CPU vs CPU on a fixed seed, fast-forwarded until both worms are out and shooting
+    pg.select_option("#o-players", "0"); pg.select_option("#o-level", "caverns")
+    pg.fill("#o-seed", "DUSKPIT"); pg.click("#o-quick")
+    pg.evaluate("""() => { for (let i = 0; i < 4000; i++) { BF.step(); const G = BF.G;
+        if (i > 1200 && G.worms.every(w => w.visible) && G.wobjs.length + G.sobjs.length > 3) break; } BF.render(); }""")
+    pg.evaluate("() => { window.BF.freeze = true; }")
+    return "#cv"
+
+
 def amazing_spiderman(pg):
     # set 1, mid-swing over the spike pit of the Catwalk Gap
     pg.evaluate("""() => { TL.startStage(0); TL.loadRoom(0, 1, null); TL.restartRoom(true); TL.S.mode = 'play';
@@ -153,7 +163,7 @@ RECIPES = {"elasto-mania": elasto_mania, "clockwerx": clockwerx,
            "little-computer-people": little_computer_people, "lode-runner": lode_runner,
            "spacewar": spacewar, "spy-vs-spy": spy_vs_spy, "virtua-cop": virtua_cop,
            "marble-madness": marble_madness, "bolo": bolo, "diamond-mine": diamond_mine,
-           "amazing-spiderman": amazing_spiderman}
+           "liero": liero, "amazing-spiderman": amazing_spiderman}
 
 # Scale the element shot down in the page and encode it as WebP there, so no image library is needed.
 ENCODE = """async ([src, w]) => {
