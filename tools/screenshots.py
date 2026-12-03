@@ -132,6 +132,16 @@ def diamond_mine(pg):
     return "#c"
 
 
+def liero(pg):
+    # CPU vs CPU on a fixed seed, fast-forwarded until both worms are out and shooting
+    pg.select_option("#o-players", "0"); pg.select_option("#o-level", "caverns")
+    pg.fill("#o-seed", "DUSKPIT"); pg.click("#o-quick")
+    pg.evaluate("""() => { for (let i = 0; i < 4000; i++) { BF.step(); const G = BF.G;
+        if (i > 1200 && G.worms.every(w => w.visible) && G.wobjs.length + G.sobjs.length > 3) break; } BF.render(); }""")
+    pg.evaluate("() => { window.BF.freeze = true; }")
+    return "#cv"
+
+
 def default(pg):
     pg.wait_for_timeout(1000)
     return "canvas"
@@ -141,7 +151,8 @@ RECIPES = {"elasto-mania": elasto_mania, "clockwerx": clockwerx,
            "excitebike": excitebike, "arctic-adventure": arctic_adventure,
            "little-computer-people": little_computer_people, "lode-runner": lode_runner,
            "spacewar": spacewar, "spy-vs-spy": spy_vs_spy, "virtua-cop": virtua_cop,
-           "marble-madness": marble_madness, "bolo": bolo, "diamond-mine": diamond_mine}
+           "marble-madness": marble_madness, "bolo": bolo, "diamond-mine": diamond_mine,
+           "liero": liero}
 
 # Scale the element shot down in the page and encode it as WebP there, so no image library is needed.
 ENCODE = """async ([src, w]) => {
