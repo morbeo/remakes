@@ -8,7 +8,7 @@ Open work, grouped by game in landing-page order, highest value first within eac
 - [ ] Self-host or drop the Google Fonts links in `arctic-adventure/`, `elasto-mania/` and `excitebike/`; they break the single-file, offline rule (the pages fall back to system fonts offline).
 - [ ] Remove Claude artifact leftovers: the `claude:viewport-fit-sides` meta in `clockwerx/src/shell.html`, `elasto-mania/` and `excitebike/`, and the artifact-only code in `elasto-mania/` (see that section).
 - [ ] Give `elasto-mania/` and `excitebike/` a full document head (doctype, `<html lang>`, charset), as CLAUDE.md requires; they render in quirks mode today.
-- [ ] Extend `tools/check_games.py --listing` to fail on a missing doctype/charset/viewport, external `<script src>`/`<link href>` and a missing `screenshot.webp`.
+- [ ] When the head clean-up lands, empty `KNOWN` in `tools/check_games.py` (the checker flags stale entries).
 - [ ] Write a `RESEARCH.md` for every game except `diamond-mine/` (11 missing), so remakes can be compared against the original.
 - [ ] Decide whether the deploy should skip dev files (`clockwerx/src/`, `*/tools/`, `README.md`, `RESEARCH.md`); `pages.yml` copies whole game folders.
 - [ ] Decide whether inlined third-party code counts as an "external library" (`virtua-cop/` inlines Three.js r128 and is 800 KB).
