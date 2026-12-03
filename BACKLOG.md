@@ -5,9 +5,7 @@ Open work, grouped by game in landing-page order, highest value first within eac
 ## Repo-wide
 
 - [ ] Merge or close PR #14: adds `ballz/` (Bead Brawl, a Ballz remake) with its landing-page card, README row and screenshot recipe. Not listed on `master` until it merges.
-- [ ] Self-host or drop the Google Fonts links in `arctic-adventure/`, `elasto-mania/` and `excitebike/`; they break the single-file, offline rule (the pages fall back to system fonts offline).
-- [ ] Remove Claude artifact leftovers: the `claude:viewport-fit-sides` meta in `clockwerx/src/shell.html`, `elasto-mania/` and `excitebike/`, and the artifact-only code in `elasto-mania/` (see that section).
-- [ ] Give `elasto-mania/` and `excitebike/` a full document head (doctype, `<html lang>`, charset), as CLAUDE.md requires; they render in quirks mode today.
+- [ ] Remove the artifact-only code in `elasto-mania/` (see that section).
 - [ ] Extend `tools/check_games.py --listing` to fail on a missing doctype/charset/viewport, external `<script src>`/`<link href>` and a missing `screenshot.webp`.
 - [ ] Write a `RESEARCH.md` for every game except `diamond-mine/` (11 missing), so remakes can be compared against the original.
 - [ ] Decide whether the deploy should skip dev files (`clockwerx/src/`, `*/tools/`, `README.md`, `RESEARCH.md`); `pages.yml` copies whole game folders.
@@ -16,7 +14,6 @@ Open work, grouped by game in landing-page order, highest value first within eac
 
 ## ClockWerx (`clockwerx/`)
 
-- [ ] Drop the `claude:viewport-fit-sides` meta from `src/shell.html` and rebuild.
 - [ ] Add gamepad input for both players.
 - [ ] Write `RESEARCH.md` (manual notes, element list, what was changed).
 
@@ -38,8 +35,6 @@ Open work, grouped by game in landing-page order, highest value first within eac
 
 ## Heatline MX (`excitebike/`)
 
-- [ ] Add a full document head (doctype, `<html lang>`, charset) and remove the artifact meta.
-- [ ] Self-host or drop the Google Fonts (Barlow Condensed, Racing Sans One).
 - [ ] Add gamepad input.
 - [ ] Write `RESEARCH.md`.
 
@@ -49,7 +44,6 @@ Open work, grouped by game in landing-page order, highest value first within eac
 
 ## Polar Delve (`arctic-adventure/`)
 
-- [ ] Self-host or drop the Google Fonts (Silkscreen, Barlow Condensed).
 - [ ] Add gamepad input.
 - [ ] Add a level editor or seeded levels beyond the fixed ten.
 - [ ] Write `RESEARCH.md`.
@@ -64,8 +58,6 @@ Open work, grouped by game in landing-page order, highest value first within eac
 
 - [ ] Point share links at the live site: `SHARE_BASE` is a `claude.ai/artifact/...` URL, so "Copy link" sends players away from the Pages site.
 - [ ] Replace or remove the shared level gallery: it uses `window.claude.use("db")`, which exists only inside Claude artifacts, so it is dead on the Pages site.
-- [ ] Add a full document head (doctype, `<html lang>`, charset) and remove the artifact meta.
-- [ ] Self-host or drop the Google Fonts (Bungee, Barlow Semi Condensed).
 - [ ] Add gamepad input.
 - [ ] Write `RESEARCH.md`.
 

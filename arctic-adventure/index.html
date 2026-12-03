@@ -5,16 +5,13 @@
 <title>Polar Delve</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#eaf3f8">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
 <style>
 /* Layout: header with HUD chips, pixel canvas with an overlay panel, thumb pad (touch only), key legend */
 :root{
   --paper:#eaf3f8; --panel:#ffffff; --ink:#1f2b3a; --muted:#5a6b7c; --line:#c6d6e2;
   --signal:#e2622b; --ice:#2f7fb8;
-  --pixel:"Silkscreen","Courier New",monospace;
-  --ui:"Barlow Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;
+  --pixel:ui-monospace,"SF Mono",Menlo,Consolas,"Courier New",monospace;
+  --ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   color-scheme: light;
 }
 *{box-sizing:border-box}
@@ -888,7 +885,7 @@ function update() {
 
 // ---------- render ----------
 function drawText(s, x, y, color, align = "center", size = 8) {
-  ctx.font = `700 ${size}px Silkscreen, "Courier New", monospace`;
+  ctx.font = `700 ${size}px ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace`;
   ctx.textAlign = align; ctx.textBaseline = "middle";
   ctx.fillStyle = "#ffffff"; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.fillText(s, x + dx, y + dy);
   ctx.fillStyle = color; ctx.fillText(s, x, y);
