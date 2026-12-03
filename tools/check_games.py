@@ -26,17 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SETTLE_MS = 2000
 
 # Known problems that another change is fixing: (game, check) -> reason. Remove entries as fixes land.
-HEADS = "pending the game page head clean-up"
-KNOWN = {
-    ("arctic-adventure", "external"): HEADS,
-    ("clockwerx", "artifact"): HEADS,
-    ("elasto-mania", "head"): HEADS,
-    ("elasto-mania", "external"): HEADS,
-    ("elasto-mania", "artifact"): HEADS,
-    ("excitebike", "head"): HEADS,
-    ("excitebike", "external"): HEADS,
-    ("excitebike", "artifact"): HEADS,
-}
+KNOWN = {}
 EXTERNAL = re.compile(r"^(?:[a-z][a-z0-9+.-]*:)?//", re.I)  # http://, https://, protocol-relative //
 
 
