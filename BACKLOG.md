@@ -6,7 +6,6 @@ Open work, grouped by game in landing-page order, highest value first within eac
 
 - [ ] Merge or close PR #14: adds `ballz/` (Bead Brawl, a Ballz remake) with its landing-page card, README row and screenshot recipe. Not listed on `master` until it merges.
 - [ ] Remove the artifact-only code in `elasto-mania/` (see that section).
-- [ ] Extend `tools/check_games.py --listing` to fail on a missing doctype/charset/viewport, external `<script src>`/`<link href>` and a missing `screenshot.webp`.
 - [ ] Write a `RESEARCH.md` for every game except `diamond-mine/` (11 missing), so remakes can be compared against the original.
 - [ ] Decide whether the deploy should skip dev files (`clockwerx/src/`, `*/tools/`, `README.md`, `RESEARCH.md`); `pages.yml` copies whole game folders.
 - [ ] Decide whether inlined third-party code counts as an "external library" (`virtua-cop/` inlines Three.js r128 and is 800 KB).
