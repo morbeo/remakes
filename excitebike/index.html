@@ -1,17 +1,17 @@
-<title>Heatline MX</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Heatline MX</title>
 <meta name="theme-color" content="#e8f1ef">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Racing+Sans+One&display=swap">
 <style>
 /* Layout: one-column arcade cabinet — header strip, wide trackside canvas, thumb pad (touch only), key legend */
 :root{
   --paper:#e8f1ef; --panel:#ffffff; --ink:#1d2830; --muted:#55666d;
   --signal:#ff5a1f; --turf:#4f8f3d; --line:#c5d4d1; --cool:#2b8fd6;
-  --display:"Racing Sans One","Arial Black",Impact,sans-serif;
-  --ui:"Barlow Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;
+  --display:"Arial Black",Impact,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --ui:"Arial Narrow",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   color-scheme: light;
 }
 html,body{background:var(--paper);color:var(--ink)}
@@ -99,6 +99,8 @@ kbd{font-family:var(--ui);font-weight:700;background:var(--panel);border:1px sol
 @media (max-width:420px){.pad .dir{grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px)}.pad .act button{width:68px;height:68px}}
 @media (prefers-reduced-motion:reduce){.pad button.on{transform:none}}
 </style>
+</head>
+<body>
 
 <main class="wrap">
   <header>
@@ -214,8 +216,8 @@ function noise(x) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f);
 function fbm(x) { return noise(x) * .6 + noise(x * 2.1 + 7) * .28 + noise(x * 4.3 + 19) * .12; }
 function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
 const fmt = t => { if (t == null) return '—'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; };
-const FONT = (w, s) => `${w} ${s}px "Barlow Condensed","Arial Narrow",Arial,sans-serif`;
-const DFONT = s => `${s}px "Racing Sans One","Arial Black",Impact,sans-serif`;
+const FONT = (w, s) => `${w} ${s}px "Arial Narrow",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif`;
+const DFONT = s => `${s}px "Arial Black",Impact,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif`;
 
 // ---------- track ----------
 let T;
@@ -986,10 +988,10 @@ function drawOverlay() {
     panel(W / 2 - 270, 100, 540, 176);
     ctx.font = DFONT(54); ctx.fillStyle = '#1d2830'; ctx.fillText('HEATLINE', W / 2 - 52, 162); ctx.fillStyle = '#ff5a1f'; ctx.fillText('MX', W / 2 + 150, 162);
     ctx.font = FONT(700, 18); ctx.fillStyle = '#55666d';
-    ctx.fillText(`${course ? 'CUSTOM COURSE · ' + course.length + ' PIECES' : 'TRACK ' + String(seed).padStart(4, '0')} · ${Math.round(T.FIN / 10)} M · BEST ${fmt(best)}`, W / 2, 192);
+    ctx.fillText(`${course ? 'CUSTOM COURSE · ' + course.length + ' PIECES' : 'TRACK ' + String(seed).padStart(4, '0')} · ${Math.round(T.FIN / 10)} M · BEST ${fmt(best)}`, W / 2, 192, 510);
     if (Math.floor(time * 2) % 2 === 0) { ctx.font = FONT(800, 24); ctx.fillStyle = '#1d2830'; ctx.fillText(touch ? 'TAP GAS TO START' : 'PRESS Z TO START', W / 2, 228); }
     ctx.font = FONT(600, 15); ctx.fillStyle = '#55666d';
-    ctx.fillText('Land with the bike parallel to the slope. Turbo is fast but cooks the engine — blue arrows cool it.', W / 2, 258);
+    ctx.fillText('Land with the bike parallel to the slope. Turbo is fast but cooks the engine — blue arrows cool it.', W / 2, 258, 510);
   } else if (state === 'count') {
     const n = Math.ceil(stateT / .8);
     ctx.font = DFONT(96); ctx.lineWidth = 8; ctx.strokeStyle = '#ffffff';
@@ -1227,3 +1229,5 @@ resetRace(false);
 requestAnimationFrame(frame);
 })();
 </script>
+</body>
+</html>
