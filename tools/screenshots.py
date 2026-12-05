@@ -100,6 +100,13 @@ def marble_madness(pg):
     return "#c"
 
 
+def ballz(pg):
+    pg.evaluate("BB.start({mode: 'watch', seed: 'pebble-42', p1: 2, p2: 5}); BB.sim(820)")
+    pg.add_style_tag(content="#hudBtns{display:none!important}")
+    pg.wait_for_timeout(120)
+    return "#c"
+
+
 def bolo(pg):
     # depth 4, tank in an open room with enemies closing in and shells in flight
     pg.evaluate("""() => { const S = IW.S, T = 48; IW.newRun('copper-warren-7'); S.run.depth = 4; IW.startFloor();
@@ -152,7 +159,7 @@ RECIPES = {"elasto-mania": elasto_mania, "clockwerx": clockwerx,
            "excitebike": excitebike, "arctic-adventure": arctic_adventure,
            "little-computer-people": little_computer_people, "lode-runner": lode_runner,
            "spacewar": spacewar, "spy-vs-spy": spy_vs_spy, "virtua-cop": virtua_cop,
-           "marble-madness": marble_madness, "bolo": bolo, "diamond-mine": diamond_mine,
+           "marble-madness": marble_madness, "ballz": ballz, "bolo": bolo, "diamond-mine": diamond_mine,
            "amazing-spiderman": amazing_spiderman}
 
 # Scale the element shot down in the page and encode it as WebP there, so no image library is needed.
